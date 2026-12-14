@@ -2,7 +2,7 @@
 
 > 路径：shop/order.py
 > 关键词：订单，状态机，流转
-> 核对：2026-12-13 @ HEAD
+> 核对：2026-12-14 @ HEAD
 > 验证：cd mini && python -c "from shop import create, transit; o = create([{'price': 10, 'count': 1}]); transit(o, 'paid'); assert o['status'] == 'paid'"
 > 覆盖：2026-12-13
 

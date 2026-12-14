@@ -1,0 +1,6 @@
+{
+  "exts": [".py"],
+  "min_lines": 20,
+  "skip": ["tests", "examples", "docs"],
+  "skip_files": ["scripts/check_docs.py"]
+}

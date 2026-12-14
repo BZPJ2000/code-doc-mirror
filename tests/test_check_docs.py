@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -121,6 +122,17 @@ class SkipFiles(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual([i["code"] for i in result["missing_doc"]], ["shop/sidecar.py"])
 
+    def test_skipping_docs_dir_disables_mirror_checks(self):
+        # 整个 docs 目录加进 skip 时，不该再报孤儿文档和模板里的示例链接
+        write(self.root / "docs" / "ghost.md", HEADER + "见 [示例](nowhere.md)\n")
+        (self.root / "docmap.json").write_text(
+            json.dumps({"skip": ["docs"]}), encoding="utf-8"
+        )
+        code, result = run(self.root)
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result["orphan_doc"], [])
+        self.assertEqual(result["broken_link"], [])
+
 
 class Links(unittest.TestCase):
     def setUp(self):
@@ -180,14 +192,18 @@ class Staleness(unittest.TestCase):
 
     def test_old_check_date_is_stale(self):
         doc = self.root / "docs" / "shop" / "pricing.md"
-        doc.write_text(doc.read_text(encoding="utf-8").replace("2026-12-13", "2025-12-31"), encoding="utf-8")
+        text = doc.read_text(encoding="utf-8")
+        text = re.sub(r"(核对：)\d{4}-\d{2}-\d{2}", r"\g<1>2025-12-31", text)
+        doc.write_text(text, encoding="utf-8")
         code, result = run(self.root)
         self.assertEqual(code, 1)
         self.assertEqual(result["stale_doc"][0]["doc"], "docs/shop/pricing.md")
 
     def test_changed_scope_narrows(self):
         doc = self.root / "docs" / "shop" / "pricing.md"
-        doc.write_text(doc.read_text(encoding="utf-8").replace("2026-12-13", "2025-12-31"), encoding="utf-8")
+        text = doc.read_text(encoding="utf-8")
+        text = re.sub(r"(核对：)\d{4}-\d{2}-\d{2}", r"\g<1>2025-12-31", text)
+        doc.write_text(text, encoding="utf-8")
         code, result = run(self.root, "--changed")
         self.assertEqual(code, 0, result)
         self.assertEqual(result["code_files"], 0)

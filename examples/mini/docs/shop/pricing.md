@@ -2,7 +2,7 @@
 
 > 路径：shop/pricing.py
 > 关键词：价格，小计，折扣，运费，服务费
-> 核对：2026-12-13 @ HEAD
+> 核对：2026-12-14 @ HEAD
 > 验证：cd mini && python -c "from shop.pricing import total_price; assert total_price([{'price': 50, 'count': 1}]) == 55.0"
 > 覆盖：2026-12-13
 

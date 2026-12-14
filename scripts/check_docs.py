@@ -189,7 +189,7 @@ def collect(root: Path, repo: Repo, exts, skip_dirs, min_lines, scope, skip_file
             stale.append({"doc": doc_rel, "checked": match.group(1), "code_changed": code_date})
 
     orphans: list[str] = []
-    if docs_root.is_dir():
+    if docs_root.is_dir() and DOCS_DIR not in skip_dirs:
         for dirpath, filenames in walk(docs_root, set()):
             for name in filenames:
                 if not name.endswith(".md"):
@@ -204,7 +204,7 @@ def collect(root: Path, repo: Repo, exts, skip_dirs, min_lines, scope, skip_file
                 orphans.append((Path(DOCS_DIR) / rel).as_posix())
 
     links: list[dict] = []
-    if docs_root.is_dir():
+    if docs_root.is_dir() and DOCS_DIR not in skip_dirs:
         for dirpath, filenames in walk(docs_root, set()):
             for name in filenames:
                 if not name.endswith(".md"):
