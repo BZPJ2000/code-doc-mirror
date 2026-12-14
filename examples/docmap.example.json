@@ -1,0 +1,23 @@
+{
+  "exts": [".py"],
+  "min_lines": 20,
+  "skip": [
+    "tests",
+    "demo",
+    "scripts",
+    "dist",
+    "build",
+    "vendor",
+    "_vendor",
+    "third_party",
+    "node_modules",
+    ".venv",
+    "__pycache__",
+    ".pytest_cache",
+    ".temp",
+    "outputs"
+  ],
+  "skip_files": [
+    "*__init__.py"
+  ]
+}

@@ -91,6 +91,62 @@ class Draft(unittest.TestCase):
         self.assertEqual(result["orphan_doc"], [])
 
 
+class SkipFiles(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.root = self.tmp / "mini"
+        shutil.copytree(EXAMPLE, self.root)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_cli_skips_glob(self):
+        write(self.root / "shop" / "sidecar.py", body(40))
+        code, result = run(self.root, "--skip-files", "shop/sidecar.py")
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result["missing_doc"], [])
+
+    def test_config_skips_empty_init(self):
+        write(self.root / "shop" / "extra" / "__init__.py", body(30))
+        (self.root / "docmap.json").write_text(
+            json.dumps({"skip_files": ["*__init__.py"]}), encoding="utf-8"
+        )
+        code, result = run(self.root)
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result["missing_doc"], [])
+
+    def test_unmatched_pattern_still_reports(self):
+        write(self.root / "shop" / "sidecar.py", body(40))
+        code, result = run(self.root, "--skip-files", "other/*.py")
+        self.assertEqual(code, 1)
+        self.assertEqual([i["code"] for i in result["missing_doc"]], ["shop/sidecar.py"])
+
+
+class Links(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.root = self.tmp / "mini"
+        shutil.copytree(EXAMPLE, self.root)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_angle_bracket_and_anchor_are_legal(self):
+        write(
+            self.root / "docs" / "shop" / "extra.md",
+            HEADER + "见 [甲](<pricing.md>)、[乙](pricing.md#L3)、[丙](pricing.md?raw=1)\n",
+        )
+        code, result = run(self.root)
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result["broken_link"], [])
+
+    def test_anchor_does_not_mask_missing_file(self):
+        write(self.root / "docs" / "shop" / "extra.md", HEADER + "见 [甲](nowhere.md#L3)\n")
+        code, result = run(self.root)
+        self.assertEqual(code, 1)
+        self.assertEqual(result["broken_link"][0]["missing"], ["nowhere.md"])
+
+
 @unittest.skipIf(shutil.which("git") is None, "需要 git")
 class Staleness(unittest.TestCase):
     def setUp(self):

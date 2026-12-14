@@ -17,6 +17,7 @@ import os
 import re
 import subprocess
 import sys
+from fnmatch import fnmatch
 from pathlib import Path
 
 DEFAULT_EXTS = (".py",)
@@ -128,7 +129,8 @@ def broken_links(md: Path) -> list[str]:
         target = match.group(1)
         if target.startswith(("http://", "https://", "mailto:", "#", "//")):
             continue
-        target = target.split("#", 1)[0].split("?", 1)[0]
+        # 尖括号包裹、带锚点或查询串的写法都合法，剥掉后再判断
+        target = target.split("#", 1)[0].split("?", 1)[0].strip("<>")
         if not target:
             continue
         for candidate in {target, target.replace("%20", " ")}:
@@ -139,7 +141,7 @@ def broken_links(md: Path) -> list[str]:
     return missing
 
 
-def collect(root: Path, repo: Repo, exts, skip_dirs, min_lines, scope):
+def collect(root: Path, repo: Repo, exts, skip_dirs, min_lines, scope, skip_files=()):
     docs_root = root / DOCS_DIR
     code_files: list[str] = []
     for dirpath, filenames in walk(root, skip_dirs):
@@ -149,6 +151,9 @@ def collect(root: Path, repo: Repo, exts, skip_dirs, min_lines, scope):
                 continue
             rel = path.relative_to(root).as_posix()
             if rel.split("/")[0] == DOCS_DIR:
+                continue
+            # 空壳、纯转发、一次性脚本按文件名模式排除，不用为此加目录规则
+            if any(fnmatch(rel, pat) for pat in skip_files):
                 continue
             code_files.append(rel)
 
@@ -266,6 +271,8 @@ def main() -> int:
     parser.add_argument("--base", help="配合 --changed，比较的基准分支或提交")
     parser.add_argument("--ext", action="append", help="代码文件扩展名，可重复，默认 .py")
     parser.add_argument("--skip", action="append", help="额外跳过的目录名，可重复")
+    parser.add_argument("--skip-files", action="append",
+                        help="按相对路径模式排除文件，支持通配符，可重复，例如 '*__init__.py'")
     parser.add_argument("--min-lines", type=int, help="低于此行数不要求建档，默认 20")
     parser.add_argument("--strict", action="store_true", help="警告也计为失败")
     parser.add_argument("--json", action="store_true", help="输出 JSON")
@@ -279,6 +286,7 @@ def main() -> int:
     config = load_config(root)
     exts = tuple(args.ext or config.get("exts") or DEFAULT_EXTS)
     skip_dirs = set(DEFAULT_SKIP_DIRS) | set(args.skip or config.get("skip") or [])
+    skip_files = tuple(args.skip_files or config.get("skip_files") or ())
     min_lines = args.min_lines if args.min_lines is not None else config.get("min_lines", 20)
 
     scope = None
@@ -290,7 +298,7 @@ def main() -> int:
             scope = {p.replace("\\", "/") for p in scope}
 
     repo = Repo(root)
-    result = collect(root, repo, exts, skip_dirs, min_lines, scope)
+    result = collect(root, repo, exts, skip_dirs, min_lines, scope, skip_files)
 
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
